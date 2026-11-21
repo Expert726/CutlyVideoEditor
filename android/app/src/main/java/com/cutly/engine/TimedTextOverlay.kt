@@ -1,43 +1,51 @@
 package com.cutly.engine
 
-import android.text.Spannable
-import android.text.SpannableString
-import android.text.style.AbsoluteSizeSpan
-import android.text.style.ForegroundColorSpan
+import android.content.Context
+import android.graphics.Bitmap
 import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.effect.BitmapOverlay
 import androidx.media3.effect.StaticOverlaySettings
-import androidx.media3.effect.TextOverlay
+import com.cutly.engine.text.TextBitmapRenderer
+import com.cutly.engine.text.TextStyleSpec
 
 /**
- * Text that is visible only between startUs and endUs on the output timeline.
- * x, y are -1..1 (0,0 = center, y = 1 is top) — same as the project JSON.
+ * A text item on the output timeline, visible only between startUs and endUs.
+ * x, y are -1..1 (0,0 = centre, y = 1 is top) = where the text's centre goes, like the project JSON.
+ * The bitmap is drawn once (font, colour, box, outline, shadow, alignment); visibility is just
+ * opacity, so nothing is re-uploaded per frame. Preview and export both use this class.
  */
 @OptIn(UnstableApi::class)
 class TimedTextOverlay(
-    private val text: String,
+    ctx: Context,
+    text: String,
     private val startUs: Long,
     private val endUs: Long,
-    private val sizePx: Int,
-    private val color: Int,
+    sizePx1080: Float,
+    color: Int,
     private val x: Float,
     private val y: Float,
-) : TextOverlay() {
+    /** Clockwise degrees (project JSON). Media3 rotates counter-clockwise, hence the minus. */
+    private val rotationCw: Float,
+    style: TextStyleSpec,
+    /** Output short side / 1080. */
+    scale: Float,
+) : BitmapOverlay() {
 
-    private val visible = styled(text)
-    private val hidden = styled(" ") // never return empty text: the bitmap would be 0 px wide
+    private val bitmap: Bitmap = TextBitmapRenderer.render(ctx, text, sizePx1080, color, style, scale)
 
-    private val settings = StaticOverlaySettings.Builder()
+    private fun settings(alpha: Float) = StaticOverlaySettings.Builder()
         .setBackgroundFrameAnchor(x, y)
+        .setOverlayFrameAnchor(0f, 0f)
+        .setRotationDegrees(-rotationCw)
+        .setAlphaScale(alpha)
         .build()
 
-    override fun getText(presentationTimeUs: Long): SpannableString =
-        if (presentationTimeUs in startUs..endUs) visible else hidden
+    private val shown = settings(1f)
+    private val hidden = settings(0f)
 
-    override fun getOverlaySettings(presentationTimeUs: Long) = settings
+    override fun getBitmap(presentationTimeUs: Long): Bitmap = bitmap
 
-    private fun styled(s: String) = SpannableString(s).apply {
-        setSpan(AbsoluteSizeSpan(sizePx), 0, length, Spannable.SPAN_INCLUSIVE_INCLUSIVE)
-        setSpan(ForegroundColorSpan(color), 0, length, Spannable.SPAN_INCLUSIVE_INCLUSIVE)
-    }
+    override fun getOverlaySettings(presentationTimeUs: Long) =
+        if (presentationTimeUs in startUs..endUs) shown else hidden
 }

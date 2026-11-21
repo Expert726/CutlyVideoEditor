@@ -124,3 +124,6 @@ dependencies {
         implementation jscFlavor
     }
 }
+
+// Copy MaterialCommunityIcons.ttf into the APK so react-native-vector-icons renders glyphs.
+apply from: file("../../node_modules/react-native-vector-icons/fonts.gradle")

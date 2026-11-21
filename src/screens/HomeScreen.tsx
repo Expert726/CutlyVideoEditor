@@ -5,11 +5,13 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { useProject } from '../store/projectStore';
+import { sampleProject } from '../engine/sampleProject';
 import { colors, radius } from '../theme';
 
 export default function HomeScreen() {
   const nav = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const reset = useProject((s) => s.reset);
+  const setProject = useProject((s) => s.setProject);
 
   return (
     <SafeAreaView style={styles.root}>
@@ -26,6 +28,28 @@ export default function HomeScreen() {
         <Text style={styles.newSub}>Pick videos and photos</Text>
       </Pressable>
 
+      {__DEV__ && (
+        // Debug only: sample project (2 videos + 1 photo bundled in the debug APK).
+        <View style={styles.debugRow}>
+          <Pressable
+            style={styles.debugBtn}
+            onPress={() => {
+              setProject(sampleProject());
+              nav.navigate('Export');
+            }}>
+            <Text style={styles.debugTxt}>🧪 Test export</Text>
+          </Pressable>
+          <Pressable
+            style={styles.debugBtn}
+            onPress={() => {
+              setProject(sampleProject());
+              nav.navigate('Editor');
+            }}>
+            <Text style={styles.debugTxt}>🧪 Test editor</Text>
+          </Pressable>
+        </View>
+      )}
+
       <Text style={styles.section}>Drafts</Text>
       <Text style={styles.empty}>No drafts yet. (Saving drafts comes in Phase 2.)</Text>
     </SafeAreaView>
@@ -41,4 +65,7 @@ const styles = StyleSheet.create({
   newSub: { color: colors.onAccent, opacity: 0.8 },
   section: { color: colors.muted, fontSize: 15, fontWeight: '600', marginTop: 8 },
   empty: { color: colors.muted },
+  debugRow: { flexDirection: 'row', gap: 10 },
+  debugBtn: { flex: 1, alignItems: 'center', borderWidth: 1, borderColor: colors.border, borderStyle: 'dashed', borderRadius: radius.md, padding: 14 },
+  debugTxt: { color: colors.muted, fontWeight: '600' },
 });

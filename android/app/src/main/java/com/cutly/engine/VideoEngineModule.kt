@@ -2,13 +2,16 @@ package com.cutly.engine
 
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import androidx.annotation.OptIn
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.transformer.Composition
+import androidx.media3.transformer.DefaultAssetLoaderFactory
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.ProgressHolder
+import androidx.media3.transformer.TransformationRequest
 import androidx.media3.transformer.Transformer
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.Promise
@@ -21,6 +24,7 @@ import java.io.File
 
 /**
  * JS: VideoEngine.export(projectJson) -> Promise<outputPath>
+ * Rejects with a code from [ErrorCode] (+ BUSY, CANCELLED, EXPORT_SETUP); userInfo.clipIndex if known.
  * Emits "VideoEngineProgress" { progress: 0..100 } while exporting.
  * Media3 Transformer must be created and used on a Looper thread, so everything runs on main.
  */
@@ -32,6 +36,7 @@ class VideoEngineModule(private val ctx: ReactApplicationContext) : ReactContext
     private val main = Handler(Looper.getMainLooper())
     private var transformer: Transformer? = null
     private var pending: Promise? = null
+    private val thumbExecutor = java.util.concurrent.Executors.newSingleThreadExecutor()
 
     private val progressTick = object : Runnable {
         private val holder = ProgressHolder()
@@ -49,17 +54,25 @@ class VideoEngineModule(private val ctx: ReactApplicationContext) : ReactContext
                 promise.reject("BUSY", "An export is already running")
                 return@post
             }
+            val startedAt = SystemClock.elapsedRealtime()
             try {
                 val project = JSONObject(projectJson)
-                val composition = CompositionBuilder.build(project)
                 val outDir = File(ctx.cacheDir, "exports").apply { mkdirs() }
+                // Finished exports were already copied to the gallery: free the space.
+                outDir.listFiles()?.forEach { it.delete() }
+
+                ExportPreflight.check(ctx, project, outDir)
+                val composition = CompositionBuilder.build(ctx, project)
                 val out = File(outDir, "cutly_${System.currentTimeMillis()}.mp4")
+                ExportLogger.start(ctx, project)
 
                 val t = Transformer.Builder(ctx)
                     .setVideoMimeType(MimeTypes.VIDEO_H264)
                     .setAudioMimeType(MimeTypes.AUDIO_AAC)
+                    .setAssetLoaderFactory(DefaultAssetLoaderFactory(ctx, PhotoLoader.create(ctx)))
                     .addListener(object : Transformer.Listener {
                         override fun onCompleted(composition: Composition, result: ExportResult) {
+                            ExportLogger.done(project, result, SystemClock.elapsedRealtime() - startedAt)
                             finish()
                             emitProgress(100)
                             promise.resolve(out.absolutePath)
@@ -68,8 +81,14 @@ class VideoEngineModule(private val ctx: ReactApplicationContext) : ReactContext
                         override fun onError(composition: Composition, result: ExportResult, e: ExportException) {
                             finish()
                             out.delete()
-                            promise.reject("EXPORT_FAILED", "${e.errorCodeName}: ${e.message}", e)
+                            fail(promise, ExportErrors.fromExportException(e), startedAt)
                         }
+
+                        override fun onFallbackApplied(
+                            composition: Composition,
+                            original: TransformationRequest,
+                            fallback: TransformationRequest,
+                        ) = ExportLogger.fallback(original, fallback)
                     })
                     .build()
 
@@ -77,9 +96,12 @@ class VideoEngineModule(private val ctx: ReactApplicationContext) : ReactContext
                 pending = promise
                 t.start(composition, out.absolutePath)
                 main.post(progressTick)
+            } catch (e: EngineError) {
+                finish()
+                fail(promise, e, startedAt)
             } catch (e: Exception) {
                 finish()
-                promise.reject("EXPORT_SETUP", e.message, e)
+                fail(promise, EngineError("EXPORT_SETUP", e.message ?: e.toString(), cause = e), startedAt)
             }
         }
     }
@@ -93,9 +115,43 @@ class VideoEngineModule(private val ctx: ReactApplicationContext) : ReactContext
         }
     }
 
+    /**
+     * Timeline thumbnails: `count` small JPGs evenly spread over [startMs, endMs] of the source.
+     * Resolves with file:// paths (cached in <cache>/thumbs). Runs off the main thread.
+     */
+    @ReactMethod
+    fun getThumbnails(uri: String, startMs: Double, endMs: Double, count: Double, heightPx: Double, promise: Promise) {
+        thumbExecutor.execute {
+            try {
+                val paths = ThumbnailGenerator.generate(ctx, uri, startMs.toLong(), endMs.toLong(), count.toInt(), heightPx.toInt())
+                promise.resolve(Arguments.createArray().apply { paths.forEach { pushString(it) } })
+            } catch (e: Exception) {
+                promise.reject(ErrorCode.FILE_MISSING, e.message, e)
+            }
+        }
+    }
+
+    /** Copies a picked photo into app storage for use as a clip background. Resolves with a file:// uri. */
+    @ReactMethod
+    fun importBackgroundImage(uri: String, promise: Promise) {
+        thumbExecutor.execute {
+            try {
+                promise.resolve(com.cutly.engine.background.BackgroundImageStore.import(ctx, uri))
+            } catch (e: Exception) {
+                promise.reject(ErrorCode.FILE_MISSING, e.message, e)
+            }
+        }
+    }
+
     // Required by NativeEventEmitter on the JS side.
     @ReactMethod fun addListener(eventName: String) {}
     @ReactMethod fun removeListeners(count: Double) {}
+
+    private fun fail(promise: Promise, err: EngineError, startedAt: Long) {
+        ExportLogger.failed(err, SystemClock.elapsedRealtime() - startedAt)
+        val info = Arguments.createMap().apply { err.clipIndex?.let { putInt("clipIndex", it) } }
+        promise.reject(err.code, err.message, err, info)
+    }
 
     private fun finish() {
         main.removeCallbacks(progressTick)

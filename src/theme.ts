@@ -1,18 +1,20 @@
-// Same colors as the UI design canvas.
+// App colours: dark teal-green greys (never pure black) and one teal accent.
 export const colors = {
-  bg: '#0D0E11',
-  surface: '#17191E',
-  surface2: '#14161A',
-  surface3: '#20232A',
-  border: '#2C3038',
-  text: '#F3F4F6',
-  muted: '#A0A6B0',
-  accent: '#FF8A3D',
-  onAccent: '#1A0E05',
+  bg: '#0E191B', // screen background
+  surface: '#172A2D', // sheets, cards
+  surface2: '#122023', // bars, timeline
+  surface3: '#1F3538', // buttons, tiles
+  border: '#2A4246',
+  text: '#ECF4F4',
+  muted: '#9FB3B5',
+  subtle: '#6E8487',
+  accent: '#22B5BF', // teal: primary button, selection
+  onAccent: '#04181A',
   textTrack: '#8B7CFF',
+  stickerTrack: '#F2D06B',
   audioTrack: '#4FD1C5',
-  danger: '#FF5A5A',
+  danger: '#F87171',
 };
 
-export const radius = { sm: 10, md: 14, lg: 24 };
+export const radius = { sm: 8, md: 12, lg: 20 };
 export const space = (n: number) => n * 4;

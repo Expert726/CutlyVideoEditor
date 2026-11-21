@@ -1,5 +1,6 @@
 package com.cutly.engine
 
+import com.cutly.engine.preview.CutlyPreviewManager
 import com.facebook.react.ReactPackage
 import com.facebook.react.bridge.NativeModule
 import com.facebook.react.bridge.ReactApplicationContext
@@ -10,5 +11,5 @@ class VideoEnginePackage : ReactPackage {
         listOf(VideoEngineModule(ctx))
 
     override fun createViewManagers(ctx: ReactApplicationContext): List<ViewManager<*, *>> =
-        emptyList()
+        listOf(CutlyPreviewManager())
 }
