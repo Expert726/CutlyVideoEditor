@@ -3,7 +3,7 @@ package com.cutly.engine.background
 import org.json.JSONObject
 
 /**
- * Clip.background from the project JSON (src/types/project.ts → ClipBackground).
+ * Clip.background from the project JSON (src/core/project/types.ts → ClipBackground).
  * Missing / "black" = old behaviour (black bars), rendered without the custom shader.
  */
 sealed class ClipBackground {

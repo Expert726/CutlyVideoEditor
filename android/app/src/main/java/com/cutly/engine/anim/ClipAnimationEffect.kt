@@ -92,6 +92,8 @@ internal object AnimShaders {
         program.setFloatUniform("uAlpha", f.alpha.coerceIn(0f, 1f))
         val r = f.blur.coerceIn(0f, 1f) * MAX_BLUR * minOf(texW, texH)
         program.setFloatsUniform("uBlur", floatArrayOf(r / texW.coerceAtLeast(1), r / texH.coerceAtLeast(1)))
+        val fc = f.flashColor
+        program.setFloatsUniform("uFlash", floatArrayOf(android.graphics.Color.red(fc) / 255f, android.graphics.Color.green(fc) / 255f, android.graphics.Color.blue(fc) / 255f, f.flash.coerceIn(0f, 1f)))
         program.bindAttributesAndUniforms()
         if (f.alpha < 1f) {
             GLES20.glEnable(GLES20.GL_BLEND)
@@ -111,12 +113,13 @@ internal object AnimShaders {
         }
     """
 
-    // Sharp copy, or a 13-tap disk blur when uBlur > 0. Alpha fades the clip over what is behind it.
+    // Sharp copy, or a 13-tap disk blur when uBlur > 0; uFlash mixes a flash colour in. Alpha fades the clip over what is behind it.
     const val FRAGMENT = """
         precision mediump float;
         uniform sampler2D uTex;
         uniform float uAlpha;
         uniform vec2 uBlur;
+        uniform vec4 uFlash; // rgb + amount
         varying vec2 vTexCoord;
         void main() {
           vec3 c = texture2D(uTex, vTexCoord).rgb;
@@ -135,6 +138,7 @@ internal object AnimShaders {
             c += texture2D(uTex, vTexCoord + vec2( 0.0,  0.5) * uBlur).rgb * 0.05;
             c += texture2D(uTex, vTexCoord + vec2( 0.0, -0.5) * uBlur).rgb * 0.05;
           }
+          c = mix(c, uFlash.rgb, uFlash.a);
           gl_FragColor = vec4(c, uAlpha);
         }
     """

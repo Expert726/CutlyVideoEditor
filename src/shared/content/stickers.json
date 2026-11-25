@@ -1,0 +1,10 @@
+{
+  "_readme": "Sticker packs. Built-in packs list files under android/app/src/main/assets/stickers/<pack>/ (asset:///stickers/...). Downloadable packs list a `url` per item; `animated: true` marks animated WebP. Later this can come from Firebase with the same shape.",
+  "packs": [
+    { "id": "eid", "name": "Eid", "builtIn": true, "items": [] },
+    { "id": "wedding", "name": "Wedding", "builtIn": true, "items": [] },
+    { "id": "birthday", "name": "Birthday", "builtIn": true, "items": [] },
+    { "id": "emoji", "name": "Emoji", "builtIn": true, "items": [{ "id": "sparkle-star", "src": "asset:///stickers/emoji/sparkle-star.png" }] },
+    { "id": "arrows", "name": "Arrows", "builtIn": true, "items": [] }
+  ]
+}

@@ -14,16 +14,17 @@ Everything is built in-house with free / open-source libraries. **No paid SDKs, 
 - Later: react-native-reanimated + react-native-gesture-handler (timeline), Lottie (stickers), Firebase free tier (templates catalog, auth)
 
 ## Architecture rules
-1. **The project JSON (`src/types/project.ts`) is the single source of truth.** UI edits the JSON; the engine only reads it. Templates are the same format with `slot: true` clips — never invent a second format.
+1. **The project JSON (`src/core/project/types.ts`) is the single source of truth.** UI edits the JSON; the engine only reads it. Templates are the same format with `slot: true` clips — never invent a second format.
 2. JS never does video processing. All decoding / encoding / effects happen in Kotlin with Media3.
-3. Bridge stays small: `export(projectJson)`, `cancel()`, progress events. Add new native methods only when needed, and document them in `src/engine/VideoEngine.ts`.
+3. Bridge stays small: `export(projectJson)`, `cancel()`, progress events. Add new native methods only when needed, and document them in `src/core/engine/VideoEngine.ts`.
 4. Media3 Transformer runs on the main Looper — keep it there.
 5. Everything must work offline. Network is only for downloading templates / music.
 6. Target low-end phones: test on a 3–4 GB RAM device. 1080p30 export must not crash.
+7. **Module boundaries** (docs/ARCHITECTURE.md): `src/app` → `src/features/*` → `src/shared` → `src/core`. A feature never imports another feature (share through `shared`/`core`, navigate by route name); `core` imports nothing above it. ESLint enforces this — never silence `no-restricted-imports`. Cross-module imports use `@app` / `@features/<name>` / `@shared/...` / `@core/...`; relative imports only inside one module.
 
 ## Code style
 - TypeScript strict, functional components, hooks. No class components.
-- Colors / spacing only from `src/theme.ts` (matches the UI design canvas).
+- Colors / spacing only from `src/core/theme/index.ts` (matches the UI design canvas).
 - Kotlin: one responsibility per file, `@OptIn(UnstableApi::class)` on Media3 classes.
 - Small PRs: one feature per change.
 

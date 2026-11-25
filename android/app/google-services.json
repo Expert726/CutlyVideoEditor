@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "12568186663",
+    "firebase_url": "https://cutlytest-default-rtdb.firebaseio.com",
+    "project_id": "cutlytest",
+    "storage_bucket": "cutlytest.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:12568186663:android:21b286a05274c30f972302",
+        "android_client_info": {
+          "package_name": "com.cutly"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "12568186663-5r3p67bk1936ncel8vl6s7a186tkrr3o.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.cutly",
+            "certificate_hash": "e4d6ef9b786ac0b39f3e244b854d148be825edbe"
+          }
+        },
+        {
+          "client_id": "12568186663-jo5pemabisaj5jnog1h6knah5t7usq0i.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBitK0qUtxUT-QDwJ5oD-kE6s9gTYhByFQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "12568186663-jo5pemabisaj5jnog1h6knah5t7usq0i.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

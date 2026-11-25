@@ -13,8 +13,9 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.image.BitmapFactoryImageDecoder
 import androidx.media3.transformer.CompositionPlayer
-import com.cutly.engine.CompositionBuilder
-import com.cutly.engine.ExportPreflight
+import com.cutly.engine.composition.CompositionBuilder
+import androidx.media3.effect.MultipleInputVideoGraph
+import com.cutly.engine.export.ExportPreflight
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.LifecycleEventListener
 import com.facebook.react.bridge.WritableMap
@@ -73,7 +74,13 @@ class CutlyPreviewView(private val reactContext: ThemedReactContext) :
             // the frame drawn into a corner of a differently sized buffer.
             val size = CompositionBuilder.outputSize(p, PREVIEW_SHORT_SIDE)
             surfaceView.holder.setFixedSize(size.width, size.height)
-            val pl = player ?: createPlayer()
+            // Rebuild the player when video overlays appear / disappear (graph type is fixed per player).
+            val multi = CompositionBuilder.hasVideoOverlays(p)
+            if (player != null && multi != multiInput) {
+                pendingSeekMs = pendingSeekMs ?: player?.currentPosition
+                releasePlayer()
+            }
+            val pl = player ?: createPlayer(multi)
             // Keep the current position (clamped to the new length) when the project changes.
             val pos = (pendingSeekMs ?: pl.currentPosition).coerceIn(0L, (timelineMs - 1).coerceAtLeast(0L))
             pendingSeekMs = null
@@ -122,9 +129,15 @@ class CutlyPreviewView(private val reactContext: ThemedReactContext) :
 
     // ---- player ----
 
-    private fun createPlayer(): CompositionPlayer {
+    /** True while the player was built for several video sequences (video overlays). */
+    private var multiInput = false
+
+    private fun createPlayer(multi: Boolean = false): CompositionPlayer {
+        multiInput = multi
         val pl = CompositionPlayer.Builder(reactContext)
             .setImageDecoderFactory(BitmapFactoryImageDecoder.Factory(reactContext).setMaxOutputSize(PREVIEW_MAX_IMAGE_PX))
+            // Video overlays = several video sequences composited; the default graph takes only one.
+            .apply { if (multi) setVideoGraphFactory(MultipleInputVideoGraph.Factory()) }
             .build()
         pl.addListener(listener)
         pl.setVideoSurfaceView(surfaceView)

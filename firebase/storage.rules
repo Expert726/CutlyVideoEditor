@@ -1,0 +1,13 @@
+rules_version = '2';
+// Cutly: template packages, covers and previews are public downloads; nothing is uploaded by the app.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /templates/{allPaths=**} {
+      allow read: if true;
+      allow write: if false;
+    }
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

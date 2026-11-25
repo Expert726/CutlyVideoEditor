@@ -30,6 +30,7 @@ object TextBitmapRenderer {
             textSize = size
             typeface = FontCache.get(ctx, s.font)
             this.color = color
+            letterSpacing = s.letterSpacing // the outline paint copies this
         }
         val outline = TextPaint(fill).apply {
             style = Paint.Style.STROKE

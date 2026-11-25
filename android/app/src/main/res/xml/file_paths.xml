@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Files Cutly may share with other apps (template packages from "Save as template"). -->
+<paths>
+    <files-path name="template_builds" path="template-builds/" />
+</paths>

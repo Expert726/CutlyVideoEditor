@@ -1,0 +1,11 @@
+{
+  "_readme": "Music Library catalog. Add tracks to `tracks` (royalty-free only). `url` is downloaded on first Use and cached; later this file can come from Firebase with the same shape.",
+  "categories": [
+    { "id": "eid", "name": "Eid" },
+    { "id": "wedding", "name": "Wedding" },
+    { "id": "happy", "name": "Happy" },
+    { "id": "emotional", "name": "Emotional" },
+    { "id": "cinematic", "name": "Cinematic" }
+  ],
+  "tracks": []
+}

@@ -4,7 +4,7 @@ import android.graphics.Color
 import android.text.Layout
 import org.json.JSONObject
 
-/** TextItem.style from the project JSON (src/types/project.ts → TextStyle). Sizes are px at 1080. */
+/** TextItem.style from the project JSON (src/core/project/types.ts → TextStyle). Sizes are px at 1080. */
 data class TextStyleSpec(
     val font: String = "default",
     val align: Layout.Alignment = Layout.Alignment.ALIGN_CENTER,
@@ -15,6 +15,8 @@ data class TextStyleSpec(
     val shadowBlurPx: Float = 0f,
     val shadowDx: Float = 0f,
     val shadowDy: Float = 0f,
+    /** Letter spacing in em (0.25 = wide, for subtitles). */
+    val letterSpacing: Float = 0f,
 ) {
     companion object {
         fun parse(json: JSONObject?): TextStyleSpec {
@@ -25,6 +27,7 @@ data class TextStyleSpec(
             val shadow = json.optJSONObject("shadow")
             return TextStyleSpec(
                 font = json.optString("font", "default"),
+                letterSpacing = json.optDouble("letterSpacing", 0.0).toFloat().coerceIn(-0.1f, 1f),
                 align = when (json.optString("align", "center")) {
                     "left" -> Layout.Alignment.ALIGN_NORMAL
                     "right" -> Layout.Alignment.ALIGN_OPPOSITE

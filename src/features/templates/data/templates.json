@@ -1,0 +1,4 @@
+{
+  "_readme": "Offline fallback for the template catalog (same fields as the Firestore `templates` documents). Used when Firebase isn't configured or the phone has never been online.",
+  "templates": []
+}
