@@ -135,7 +135,10 @@ export default function DraftsList({ onOpen, onStart, onTemplates }: Props) {
                 <Pressable key={d.id} style={styles.tile} onPress={() => open(d)} onLongPress={() => actions(d)}>
                   <View>
                     <Cover d={d} style={styles.tileCover} />
-                    <Text style={styles.tileDur}>{clock(d.durationMs)}</Text>
+                    <View style={styles.tileDur}>
+                      <Icon name="play" size={10} color={colors.text} />
+                      <Text style={styles.tileDurTxt}>{clock(d.durationMs)}</Text>
+                    </View>
                     <Pressable hitSlop={8} onPress={() => actions(d)} style={styles.tileMore} accessibilityLabel="Draft options">
                       <Icon name="ellipsis-horizontal" size={16} color={colors.text} />
                     </Pressable>
@@ -200,7 +203,8 @@ const styles = StyleSheet.create({
   gridRow: { flexDirection: 'row', gap: 10 },
   tile: { flex: 1, gap: 3 },
   tileCover: { width: '100%', height: undefined, aspectRatio: 3 / 4, borderRadius: radius.md },
-  tileDur: { position: 'absolute', left: 6, bottom: 6, color: colors.text, fontSize: 11, fontWeight: '700', backgroundColor: 'rgba(0,0,0,0.55)', paddingHorizontal: 5, borderRadius: 5, overflow: 'hidden' },
+  tileDur: { position: 'absolute', left: 6, bottom: 6, flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: 'rgba(0,0,0,0.55)', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 999 },
+  tileDurTxt: { color: colors.text, fontSize: 11, fontWeight: '700' },
   tileMore: { position: 'absolute', right: 4, top: 4, width: 28, height: 28, borderRadius: 14, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center' },
   tileName: { color: colors.text, fontSize: 13, fontWeight: '600', marginTop: 4 },
   sortChip: { paddingHorizontal: 14, minHeight: 36, justifyContent: 'center', borderRadius: 999, backgroundColor: colors.surface3 },

@@ -11,6 +11,7 @@ export const colors = {
   accent: '#22B5BF',
   accentSoft: 'rgba(34,181,191,0.13)', // tinted cards / pills
   accentLine: 'rgba(34,181,191,0.38)', // their border
+  accentDeep: '#178A92', // darker teal: the raised + button's bottom edge
   onAccent: '#04181A',
   textTrack: '#8B7CFF',
   stickerTrack: '#F2D06B',

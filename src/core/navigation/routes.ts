@@ -1,5 +1,6 @@
 import type { ExportedVideo } from '@core/exports/library';
 import type { TemplateEntry } from '@core/templates/types';
+import type { Clip } from '@core/project/types';
 
 // Every screen of the app and its params. Features navigate by these names only, so no
 // feature has to import another feature's screens.
@@ -24,4 +25,8 @@ export type RootStackParamList = {
   SignIn: undefined;
   Exports: undefined;
   ExportPlayer: { video: ExportedVideo; videos?: ExportedVideo[] };
+  /** Center tab button: pick photos / videos, get suggested templates applied to them. */
+  QuickTemplate: undefined;
+  /** Filter-only looks for one photo / video (`media` = already picked, else the picker opens). */
+  MagicFilter: { media?: Omit<Clip, 'id'> } | undefined;
 };

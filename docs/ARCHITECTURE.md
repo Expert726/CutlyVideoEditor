@@ -8,7 +8,7 @@ rewritten or be handed to another developer without touching the others.
   app       │ App.tsx · navigation · bootstrap (wiring)      │  may import everything (features only via index.ts)
             └───────────────────────────────────────────────┘
             ┌──────┬────────┬───────────┬────────┬─────────┬─────────┬────────────┐
-  features  │ home │ editor │ templates │ export │ library │ account │ onboarding │  never import each other
+  features  │ home │ editor │ templates │ export │ library │ account │ onboarding │ magic │  never import each other
             └──────┴────────┴───────────┴────────┴─────────┴─────────┴────────────┘
             ┌───────────────────────────────────────────────┐
   shared    │ ui kit · net · media · fonts · content · utils │  reusable building blocks (≥ 2 features)
@@ -65,6 +65,7 @@ src/
     library/              Exports tab + player
     account/              Me, Settings, Sign in, Paywall
     onboarding/           first run
+    magic/                center tab +: pick a photo / video, analyzeMedia, 15 ranked looks
   types/                  ambient .d.ts only
 ```
 

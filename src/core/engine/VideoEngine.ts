@@ -14,6 +14,9 @@ import type { Project } from '@core/project/types';
  * getThumbnails(uri, startMs, endMs, count, heightPx) -> Promise<file:// paths>
  *   `count` small JPGs evenly spread over [startMs, endMs] of the source (photos: the same image).
  *   Made with MediaMetadataRetriever off the main thread, cached in <cache>/thumbs by uri+time+height.
+ * analyzeMedia(uri, isVideo) -> Promise<MediaStats>
+ *   Magic filter: brightness / contrast / saturation (0..1), warmth (-1..1) and the share of sky,
+ *   greenery and skin pixels, measured on one ~160 px frame (videos: the middle). Offline, ~50 ms.
  * pickAudio() -> Promise<{ uri, name, durationMs } | null>
  *   Android's file picker for sound files; the file is copied into <files>/audio. null = cancelled.
  * reverseClip(uri, startMs, endMs) -> Promise<{ uri, durationMs, aspect }>
@@ -56,6 +59,7 @@ const { VideoEngine } = NativeModules as {
     cancel(): void;
     getThumbnails(uri: string, startMs: number, endMs: number, count: number, heightPx: number): Promise<string[]>;
     importBackgroundImage(uri: string): Promise<string>;
+    analyzeMedia(uri: string, isVideo: boolean): Promise<MediaStats>;
     pickAudio(): Promise<PickedAudio | null>;
     startVoiceover(): Promise<void>;
     stopVoiceover(): Promise<{ uri: string; durationMs: number } | null>;
@@ -156,6 +160,8 @@ function native<K extends keyof typeof VideoEngine>(name: K): (typeof VideoEngin
   return ((..._args: unknown[]) =>
     Promise.reject(Object.assign(new Error(`VideoEngine.${String(name)} is missing — rebuild the app (npm run android)`), { code: 'NATIVE_MISSING' }))) as never;
 }
+export interface MediaStats { brightness: number; contrast: number; saturation: number; warmth: number; sky: number; green: number; skin: number }
+export const analyzeMedia = (uri: string, isVideo: boolean) => native('analyzeMedia')(uri, isVideo);
 export const saveDraftJson = (json: string) => native('saveDraft')(json);
 export const listDrafts = () => native('listDrafts')();
 export const loadDraftJson = (id: string) => native('loadDraft')(id);

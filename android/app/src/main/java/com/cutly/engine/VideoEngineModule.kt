@@ -247,6 +247,30 @@ class VideoEngineModule(private val ctx: ReactApplicationContext) : ReactContext
         }
     }
 
+    /**
+     * Magic filter: describes one small frame of a photo / video (brightness, contrast,
+     * saturation, warmth, sky / green / skin share). See media/MediaAnalyzer.
+     */
+    @ReactMethod
+    fun analyzeMedia(uri: String, isVideo: Boolean, promise: Promise) {
+        thumbExecutor.execute {
+            try {
+                val s = com.cutly.engine.media.MediaAnalyzer.analyze(ctx, uri, isVideo)
+                promise.resolve(Arguments.createMap().apply {
+                    putDouble("brightness", s.brightness.toDouble())
+                    putDouble("contrast", s.contrast.toDouble())
+                    putDouble("saturation", s.saturation.toDouble())
+                    putDouble("warmth", s.warmth.toDouble())
+                    putDouble("sky", s.sky.toDouble())
+                    putDouble("green", s.green.toDouble())
+                    putDouble("skin", s.skin.toDouble())
+                })
+            } catch (e: Exception) {
+                promise.reject(ErrorCode.FILE_MISSING, e.message, e)
+            }
+        }
+    }
+
     /** Copies a picked photo into app storage for use as a clip background. Resolves with a file:// uri. */
     @ReactMethod
     fun importBackgroundImage(uri: String, promise: Promise) {
