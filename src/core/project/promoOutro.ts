@@ -3,7 +3,7 @@ import type { Project } from './types';
 export const PROMO_OUTRO_PORTRAIT_URI = 'asset:///outro/outro-9:16.jpeg';
 export const PROMO_OUTRO_LANDSCAPE_URI = 'asset:///outro/outro-16:9.jpeg';
 export const PROMO_OUTRO_LEGACY_URI = 'asset:///outro/black.png';
-export const PROMO_OUTRO_DURATION_MS = 2000;
+export const PROMO_OUTRO_DURATION_MS = 1000;
 export const PROMO_OUTRO_TEXT_PREFIX = 'cutly-promo-outro-';
 
 export function promoOutroUri(project: Pick<Project, 'ratio' | 'tracks'>): string {

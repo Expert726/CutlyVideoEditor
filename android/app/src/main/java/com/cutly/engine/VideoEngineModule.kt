@@ -283,6 +283,18 @@ class VideoEngineModule(private val ctx: ReactApplicationContext) : ReactContext
         }
     }
 
+    /** Cuts the person out of [photoUri] and puts them on [backgroundUri] (1080x1920 JPEG). Resolves with a file:// uri. */
+    @ReactMethod
+    fun removeBackground(photoUri: String, backgroundUri: String, promise: Promise) {
+        thumbExecutor.execute {
+            try {
+                promise.resolve(com.cutly.engine.background.BackgroundRemover.cutout(ctx, photoUri, backgroundUri))
+            } catch (e: Throwable) {
+                promise.reject(ErrorCode.FILE_MISSING, e.message ?: "Could not remove the background", e)
+            }
+        }
+    }
+
     // ---- drafts (one JSON file per project, see DraftStore) ----
     // Own thread so saves never wait behind thumbnails, and two saves never overlap.
     private val draftExecutor = java.util.concurrent.Executors.newSingleThreadExecutor()

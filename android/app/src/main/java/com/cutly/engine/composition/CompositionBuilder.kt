@@ -128,6 +128,7 @@ object CompositionBuilder {
                 ctx, s.getString("src"), s.getLong("startMs"), s.getLong("endMs"),
                 s.optDouble("x", 0.0).toFloat(), s.optDouble("y", 0.0).toFloat(),
                 s.optDouble("scale", 1.0).toFloat(), s.optDouble("rotation", 0.0).toFloat(), s.optDouble("opacity", 1.0).toFloat(),
+                outScale = minOf(size.width, size.height) / 1080f,
             )
         }
         val overlays = layered.sortedBy { it.first }.map { it.second } // stable: same layer keeps list order

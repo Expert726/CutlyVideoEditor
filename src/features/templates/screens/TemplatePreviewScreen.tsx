@@ -14,7 +14,7 @@ import { usePremium } from '@core/premium/premiumStore';
 import { formatSize } from '@shared/utils/format';
 import type { Project, Ratio } from '@core/project/types';
 import { colors, radius } from '@core/theme';
-import { builtInTemplate, isBuiltInTemplate, isFlexibleTemplate } from '../data/builtIn';
+import { builtInPreview, isBuiltInTemplate, isFlexibleTemplate } from '../data/builtIn';
 
 // T2 Template preview: plays preview.mp4 (local if installed, else streamed), "Use template"
 // downloads + installs the package (progress / cancel / retry), then T3 Add media.
@@ -42,7 +42,7 @@ export default function TemplatePreviewScreen() {
   const previewProject = useMemo<Project | null>(
     () =>
       builtIn
-        ? builtInTemplate(t.id)
+        ? builtInPreview(t.id)
         : videoUri
         ? {
             version: 2, id: `preview-${t.id}`, name: t.name, ratio: t.ratio as Ratio, createdAt: 0, updatedAt: 0,

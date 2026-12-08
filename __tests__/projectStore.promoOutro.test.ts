@@ -29,7 +29,7 @@ test('new portrait projects append the portrait outro image after imported media
     endMs: PROMO_OUTRO_DURATION_MS,
     animation: { in: { id: 'fade', durationMs: 650 } },
   });
-  expect(outro?.endMs).toBe(2000);
+  expect(outro?.endMs).toBe(1000);
   expect(project.tracks.text).toHaveLength(0);
 });
 

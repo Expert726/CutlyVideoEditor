@@ -192,7 +192,7 @@ export default function ExportScreen() {
           </View>
           <Text style={styles.size}>{size.width} × {size.height} px</Text>
           <Text style={styles.note}>{resolutionNote(project.export.height)}</Text>
-          <Text style={styles.note}>New projects include a 2-second outro image on the timeline.</Text>
+          <Text style={styles.note}>New projects include a 1-second outro image on the timeline.</Text>
           {no4k && <Text style={styles.warn}>Your phone doesn't support 4K.</Text>}
           <Text style={styles.label}>Frame rate</Text>
           <View style={styles.row}>

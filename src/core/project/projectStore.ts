@@ -200,6 +200,10 @@ function migratePromoOutro(project: Project): Project {
     return {
       ...clip,
       uri: outroUri,
+      startMs: 0,
+      endMs: PROMO_OUTRO_DURATION_MS,
+      sourceDurationMs: PROMO_OUTRO_DURATION_MS,
+      speed: undefined,
       sourceAspectRatio,
       background: undefined,
       transform: {

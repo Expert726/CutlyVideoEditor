@@ -80,6 +80,14 @@ export default function TemplatesScreen() {
         <Icon name="search" size={18} color={colors.muted} />
         <TextInput value={query} onChangeText={setQuery} placeholder="Search templates" placeholderTextColor={colors.subtle} style={styles.searchInput} />
       </View>
+      <Pressable style={styles.feedBanner} onPress={() => nav.navigate('TemplateFeed', { startId: 'scene-neon-city-02' })}>
+        <Icon name="play-circle" size={26} color={colors.onAccent} />
+        <View style={styles.feedText}>
+          <Text style={styles.feedTitle}>Swipe through templates</Text>
+          <Text style={styles.feedSub}>Full-screen previews · new: Neon City // 02</Text>
+        </View>
+        <Icon name="chevron-forward" size={20} color={colors.onAccent} />
+      </Pressable>
       <View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
           {[{ id: ALL, name: 'All' }, { id: UPCOMING, name: 'Upcoming' }, { id: DOWNLOADED, name: `Downloaded (${installed.size})` }, ...TEMPLATE_CATEGORIES].map((c) => (
@@ -154,6 +162,10 @@ const styles = StyleSheet.create({
   h1: { color: colors.text, fontSize: 24, fontWeight: '700', marginBottom: 8 },
   search: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.surface, borderRadius: radius.sm, paddingHorizontal: 12, minHeight: 44 },
   searchInput: { flex: 1, color: colors.text, fontSize: 15 },
+  feedBanner: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.accent, borderRadius: radius.md, paddingHorizontal: 14, minHeight: 56, marginTop: 10 },
+  feedText: { flex: 1 },
+  feedTitle: { color: colors.onAccent, fontWeight: '800', fontSize: 15 },
+  feedSub: { color: colors.onAccent, fontSize: 12, opacity: 0.8 },
   chips: { gap: 8, paddingVertical: 12 },
   chip: { paddingHorizontal: 14, minHeight: 36, justifyContent: 'center', borderRadius: 999, backgroundColor: colors.surface3 },
   chipOn: { backgroundColor: colors.accent },

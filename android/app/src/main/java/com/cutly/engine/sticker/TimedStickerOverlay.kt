@@ -11,14 +11,17 @@ import androidx.media3.effect.StaticOverlaySettings
 
 /** A bounded-time PNG sticker. Animated WebP support is added on top of this shared overlay API. */
 @OptIn(UnstableApi::class)
-class TimedStickerOverlay(ctx: Context, src: String, startMs: Long, endMs: Long, x: Float, y: Float, scale: Float, rotation: Float, opacity: Float) : BitmapOverlay() {
+class TimedStickerOverlay(ctx: Context, src: String, startMs: Long, endMs: Long, x: Float, y: Float, scale: Float, rotation: Float, opacity: Float,
+    /** Output short side / 1080: the picture is drawn at its pixel size, so smaller outputs (preview 540, 720p) shrink it like text does. */
+    outScale: Float = 1f,
+) : BitmapOverlay() {
     private val startUs = startMs * 1000
     private val endUs = endMs * 1000
     private val bitmap = decode(ctx, Uri.parse(src)) ?: EMPTY
     private val settings = StaticOverlaySettings.Builder()
         .setBackgroundFrameAnchor(x, y)
         .setOverlayFrameAnchor(0f, 0f)
-        .setScale(scale, scale)
+        .setScale(scale * outScale, scale * outScale)
         .setRotationDegrees(rotation)
         .setAlphaScale(opacity.coerceIn(0f, 1f))
         .build()

@@ -4,7 +4,8 @@ buildscript {
         minSdkVersion = 26
         compileSdkVersion = 36
         targetSdkVersion = 36
-        ndkVersion = "27.1.12297006"
+        // NDK r28+ builds 16 KB page-size aligned libs by default (needed for Android 15+ devices).
+        ndkVersion = "29.0.14206865"
         kotlinVersion = "2.1.20"
     }
     repositories {

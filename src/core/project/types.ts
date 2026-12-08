@@ -288,6 +288,8 @@ export interface TemplateInfo {
   cover: string;        // 'cover.jpg'
   /** Music tempo: slot lengths and beat effects follow it. */
   bpm?: number;
+  /** Built-in frame templates: picture the person is cut out onto when the user turns "Remove photo background" on. */
+  cutoutBackground?: string;
 }
 
 /** Export sizes = the SHORT side in px ("1080p"). 2K = 1440, 4K = 2160. */

@@ -30,6 +30,15 @@ export default function DraftsList({ onOpen, onStart, onTemplates }: Props) {
   const [drafts, setDrafts] = useState<DraftSummary[] | null>(null);
   const [sort, setSortState] = useState<'edited' | 'name'>('edited');
   const [view, setViewState] = useState<'list' | 'grid'>('list');
+  const [selecting, setSelecting] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [deleting, setDeleting] = useState(false);
+  const toggle = (id: string) => setSelected((previous) => {
+    const next = new Set(previous);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    return next;
+  });
+  const cancelSelection = () => { setSelecting(false); setSelected(new Set()); };
   // Sort + list / grid are remembered across app starts (settings.json).
   useEffect(() => {
     getSetting('draftsSort').then((v) => (v === 'name' || v === 'edited') && setSortState(v));
@@ -63,6 +72,23 @@ export default function DraftsList({ onOpen, onStart, onTemplates }: Props) {
       { text: 'Cancel', style: 'cancel' },
       { text: 'Delete', style: 'destructive', onPress: () => deleteDraft(d.id).then(refresh) },
     ]);
+
+  const removeSelected = () => {
+    const ids = [...selected];
+    if (!ids.length || deleting) return;
+    showAlert('Delete drafts?', `${ids.length} selected draft${ids.length === 1 ? '' : 's'} will be deleted. This can't be undone.`, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Delete', style: 'destructive', onPress: async () => {
+        setDeleting(true);
+        const results = await Promise.allSettled(ids.map((id) => deleteDraft(id)));
+        const failed = results.filter((result) => result.status === 'rejected').length;
+        setDeleting(false);
+        cancelSelection();
+        refresh();
+        if (failed) showAlert("Couldn't delete all drafts", `${failed} draft${failed === 1 ? '' : 's'} could not be deleted. Please try again.`);
+      } },
+    ]);
+  };
 
   /** Rename = load, change `name`, save (the draft file is the source of truth while on Home). */
   const rename = (d: DraftSummary) =>
@@ -109,6 +135,20 @@ export default function DraftsList({ onOpen, onStart, onTemplates }: Props) {
       : drafts; // native list is already newest first
   return (
     <View style={styles.flex}>
+      <View style={styles.selectionRow}>
+        {selecting ? <>
+          <Pressable onPress={cancelSelection} disabled={deleting}><Text style={styles.selectionText}>Cancel</Text></Pressable>
+          <Pressable onPress={() => setSelected(new Set(drafts.map((d) => d.id)))} disabled={deleting}><Text style={styles.selectionText}>Select all</Text></Pressable>
+          <View style={styles.flex} />
+          <Pressable onPress={removeSelected} disabled={!selected.size || deleting} accessibilityRole="button" accessibilityLabel={`Delete ${selected.size} selected drafts`} style={[styles.deleteButton, (!selected.size || deleting) && styles.disabled]}>
+            <Icon name="trash-outline" size={18} color="#FFFFFF" />
+            <Text style={styles.deleteText}>Delete ({selected.size})</Text>
+          </Pressable>
+        </> : <>
+          <View style={styles.flex} />
+          <Pressable onPress={() => setSelecting(true)} accessibilityRole="button" accessibilityLabel="Select drafts"><Text style={styles.selectionText}>Select</Text></Pressable>
+        </>}
+      </View>
       <View style={styles.sortRow}>
         {(['edited', 'name'] as const).map((k) => (
           <Pressable key={k} onPress={() => setSort(k)} style={[styles.sortChip, sort === k && styles.sortChipOn]} hitSlop={4}>
@@ -132,16 +172,14 @@ export default function DraftsList({ onOpen, onStart, onTemplates }: Props) {
           {rows(sorted, GRID_COLUMNS).map((row) => (
             <View key={row[0].id} style={styles.gridRow}>
               {row.map((d) => (
-                <Pressable key={d.id} style={styles.tile} onPress={() => open(d)} onLongPress={() => actions(d)}>
+                <Pressable key={d.id} style={styles.tile} onPress={() => selecting ? toggle(d.id) : open(d)} onLongPress={() => { if (!selecting) { setSelecting(true); toggle(d.id); } }} accessibilityState={selecting ? { selected: selected.has(d.id) } : undefined}>
                   <View>
                     <Cover d={d} style={styles.tileCover} />
                     <View style={styles.tileDur}>
                       <Icon name="play" size={10} color={colors.text} />
                       <Text style={styles.tileDurTxt}>{clock(d.durationMs)}</Text>
                     </View>
-                    <Pressable hitSlop={8} onPress={() => actions(d)} style={styles.tileMore} accessibilityLabel="Draft options">
-                      <Icon name="ellipsis-horizontal" size={16} color={colors.text} />
-                    </Pressable>
+                    {selecting ? <View style={styles.tileMore} pointerEvents="none"><Icon name={selected.has(d.id) ? 'checkmark-circle' : 'ellipse-outline'} size={24} color={selected.has(d.id) ? colors.accent : colors.text} /></View> : <Pressable hitSlop={8} onPress={() => actions(d)} style={styles.tileMore} accessibilityLabel="Draft options"><Icon name="ellipsis-horizontal" size={16} color={colors.text} /></Pressable>}
                   </View>
                   <Text numberOfLines={1} style={styles.tileName}>{d.name}</Text>
                   <Text numberOfLines={1} style={styles.meta}>{when(d.updatedAt)}</Text>
@@ -154,15 +192,13 @@ export default function DraftsList({ onOpen, onStart, onTemplates }: Props) {
       ) : (
         <View style={styles.grid}>
           {sorted.map((d) => (
-            <Pressable key={d.id} style={styles.card} onPress={() => open(d)} onLongPress={() => actions(d)}>
+            <Pressable key={d.id} style={styles.card} onPress={() => selecting ? toggle(d.id) : open(d)} onLongPress={() => { if (!selecting) { setSelecting(true); toggle(d.id); } }} accessibilityState={selecting ? { selected: selected.has(d.id) } : undefined}>
               <Cover d={d} />
               <View style={styles.info}>
                 <Text numberOfLines={1} style={styles.name}>{d.name}</Text>
                 <Text style={styles.meta}>{clock(d.durationMs)} · {when(d.updatedAt)}</Text>
               </View>
-              <Pressable hitSlop={12} onPress={() => actions(d)} style={styles.more} accessibilityLabel="Draft options">
-                <Icon name="ellipsis-vertical" size={18} color={colors.muted} />
-              </Pressable>
+              {selecting ? <Icon name={selected.has(d.id) ? 'checkmark-circle' : 'ellipse-outline'} size={24} color={selected.has(d.id) ? colors.accent : colors.muted} /> : <Pressable hitSlop={12} onPress={() => actions(d)} style={styles.more} accessibilityLabel="Draft options"><Icon name="ellipsis-vertical" size={18} color={colors.muted} /></Pressable>}
             </Pressable>
           ))}
         </View>
@@ -196,6 +232,11 @@ const rows = <T,>(list: T[], n: number) => Array.from({ length: Math.ceil(list.l
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  selectionRow: { flexDirection: 'row', alignItems: 'center', gap: 16, marginBottom: 10, minHeight: 44 },
+  selectionText: { color: colors.accent, fontSize: 14, fontWeight: '700' },
+  deleteButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 44, paddingHorizontal: 14, borderRadius: 12, backgroundColor: '#C93642' },
+  deleteText: { color: '#FFFFFF', fontSize: 14, fontWeight: '700' },
+  disabled: { opacity: 0.4 },
   sortRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 },
   viewToggle: { flexDirection: 'row', backgroundColor: colors.surface3, borderRadius: 999, padding: 3 },
   viewBtn: { width: 36, height: 30, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },

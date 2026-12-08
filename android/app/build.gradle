@@ -79,6 +79,13 @@ android {
     compileSdk rootProject.ext.compileSdkVersion
 
     namespace "com.cutly"
+
+    // 16 KB page size (Android 15+): keep native libs uncompressed + page aligned inside the APK.
+    packaging {
+        jniLibs {
+            useLegacyPackaging = false
+        }
+    }
     defaultConfig {
         applicationId "com.cutly"
         minSdkVersion rootProject.ext.minSdkVersion
@@ -127,6 +134,11 @@ dependencies {
     implementation "androidx.media3:media3-effect:$media3"
     implementation "androidx.media3:media3-common:$media3"
     implementation "androidx.media3:media3-exoplayer:$media3"
+
+    // On-device person segmentation (template "remove photo background"). Apache 2.0, works offline.
+    // 0.10.26.1+ ships 16 KB page-size aligned native libs (0.10.21 did not).
+    // the model is bundled in assets/models/selfie_segmenter.tflite.
+    implementation "com.google.mediapipe:tasks-vision:0.10.26.1"
 
     if (hermesEnabled.toBoolean()) {
         implementation("com.facebook.react:hermes-android")

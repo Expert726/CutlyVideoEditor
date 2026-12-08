@@ -16,23 +16,24 @@ const HANDLE = 30;
 /**
  * Touch layer over the preview for text items. The text itself is drawn natively in the video
  * (same as export); here we only place invisible boxes on top of it:
- *  - tap a text visible at the playhead → select it
+ *  - tap a text visible at the playhead → select it; tap the selected text again → type
+ *  - while typing, the words are drawn here live (the native copy is hidden meanwhile)
  *  - selected text: drag = move, pinch = resize, two-finger twist = rotate (saved on release)
  *  - corner handles: ✕ delete · ✎ edit style · ⧉ duplicate · ↻ drag to rotate + resize
  */
-export default function TextOnPreview({ positionMs, selectedId, onEdit }: { positionMs: number; selectedId: string | null; onEdit: () => void }) {
+export default function TextOnPreview({ positionMs, selectedId, draft, onEdit }: { positionMs: number; selectedId: string | null; draft?: { id: string; text: string } | null; onEdit: () => void }) {
   const texts = useProject((s) => s.project.tracks.text);
   const [frame, setFrame] = useState({ w: 0, h: 0 });
 
   const shown = texts.filter((t) => !t.hidden && (t.id === selectedId || (positionMs >= t.startMs && positionMs <= t.endMs)));
   return (
     <View pointerEvents="box-none" style={StyleSheet.absoluteFill} onLayout={(e) => setFrame({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
-      {frame.w > 0 && shown.map((t) => <TextBox key={t.id} item={t} frameW={frame.w} frameH={frame.h} selected={t.id === selectedId} onEdit={onEdit} />)}
+      {frame.w > 0 && shown.map((t) => <TextBox key={t.id} item={t} frameW={frame.w} frameH={frame.h} selected={t.id === selectedId} typed={draft?.id === t.id ? draft.text : undefined} onEdit={onEdit} />)}
     </View>
   );
 }
 
-function TextBox({ item, frameW, frameH, selected, onEdit }: { item: TextItem; frameW: number; frameH: number; selected: boolean; onEdit: () => void }) {
+function TextBox({ item, frameW, frameH, selected, typed, onEdit }: { item: TextItem; frameW: number; frameH: number; selected: boolean; typed?: string; onEdit: () => void }) {
   const { select, updateText, upsertText, deleteSelection } = useProject.getState();
   const [box, setBox] = useState({ w: 0, h: 0 });
   const [dragging, setDragging] = useState(false);
@@ -108,9 +109,9 @@ function TextBox({ item, frameW, frameH, selected, onEdit }: { item: TextItem; f
     onDeactivate: end,
   });
   const tap = useTapGesture({
-    enabled: !selected,
     onActivate: () => {
-      scheduleOnRN(select, { kind: 'text', id: item.id });
+      if (selected) scheduleOnRN(onEdit);
+      else scheduleOnRN(select, { kind: 'text', id: item.id });
     },
   });
   const gesture = useSimultaneousGestures(pan, pinch, twist, tap);
@@ -155,7 +156,7 @@ function TextBox({ item, frameW, frameH, selected, onEdit }: { item: TextItem; f
       onLayout={(e) => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
       style={[styles.wrap, { left: cx - box.w / 2, top: cy - box.h / 2, opacity: box.w ? 1 : 0 }, live]}>
       <GestureDetector gesture={gesture}>
-        <View style={[styles.box, hasBox && { paddingHorizontal: fontSize * 0.4, paddingVertical: fontSize * 0.2 }, selected && styles.selected]}>
+        <View style={[styles.box, hasBox && { paddingHorizontal: fontSize * 0.4, paddingVertical: fontSize * 0.2 }, hasBox && typed !== undefined && { backgroundColor: item.style!.background!.color }, selected && styles.selected]}>
           {/* Invisible copy that gives the box the text's size; shown as a live "ghost" while dragging,
               because the video preview only redraws the text when the gesture ends. */}
           <Text
@@ -164,9 +165,9 @@ function TextBox({ item, frameW, frameH, selected, onEdit }: { item: TextItem; f
               fontFamily: fontFamily(item.style?.font),
             letterSpacing: (item.style?.letterSpacing ?? 0) * fontSize,
               textAlign: item.style?.align ?? 'center',
-              color: dragging ? item.color : 'transparent',
+              color: dragging || typed !== undefined ? item.color : 'transparent',
             }}>
-            {item.text}
+            {typed ?? item.text}
           </Text>
         </View>
       </GestureDetector>

@@ -17,6 +17,8 @@ export type RootStackParamList = {
   Paywall: { reason?: PaywallReason } | undefined;
   /** Templates: T2 preview (catalog entry) → T3 add media → T4 quick edit. */
   TemplatePreview: { entry: TemplateEntry };
+  /** CapCut-style swipe feed of built-in templates; startId = the one shown first. */
+  TemplateFeed: { startId?: string } | undefined;
   TemplateFill: undefined;
   TemplateEdit: undefined;
   Settings: undefined;

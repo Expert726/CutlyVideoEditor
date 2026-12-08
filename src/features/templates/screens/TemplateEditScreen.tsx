@@ -1,5 +1,5 @@
-import React, { useRef, useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { BackHandler, Image, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Ionicons';
 import { useNavigation } from '@react-navigation/native';
@@ -16,7 +16,8 @@ import { useThumbnails } from '@shared/media/useThumbnails';
 import { slotClips } from '@core/templates/recipe';
 import MusicSheet from '@shared/content/MusicSheet';
 import { showAlert } from '@shared/ui/AppAlert';
-import { projectLengthMs, type Clip } from '@core/project/types';
+import { projectLengthMs, type Clip, type TextItem } from '@core/project/types';
+import { fontFamily } from '@shared/fonts/fonts';
 import { colors, radius } from '@core/theme';
 
 // T4 Quick edit: a normal project made from the template. Replace / trim / crop a slot, edit the
@@ -32,6 +33,9 @@ export default function TemplateEditScreen() {
   const [sheet, setSheet] = useState<null | { kind: 'music' }>(null);
   /** uri of the media item whose start is being chosen. */
   const [trimUri, setTrimUri] = useState<string | null>(null);
+  /** Caption being edited in the on-video editor (null = none). */
+  const [editing, setEditing] = useState<TextItem | null>(null);
+  const [box, setBox] = useState({ w: 0, h: 0 });
   const aspect = canvasAspectOf(project);
   const slots = slotClips(project);
   const items = mediaItems(slots);
@@ -39,6 +43,20 @@ export default function TemplateEditScreen() {
   // "Show text" (on by default): hides / shows the template's texts without deleting them.
   const textsOn = texts.some((t) => !t.hidden);
   const setTextsOn = (on: boolean) => texts.forEach((t) => updateText(t.id, { hidden: on ? undefined : true }));
+  // Captions are edited on the video: pause on a frame where the caption shows, type in the
+  // overlay (instant), save once on Done (one preview rebuild instead of one per key).
+  const editText = (t: TextItem) => {
+    preview.current?.pause();
+    if (status.positionMs < t.startMs || status.positionMs > t.endMs) preview.current?.seekTo(Math.round((t.startMs + t.endMs) / 2));
+    setEditing(t);
+  };
+  const saveText = (t: TextItem, text: string) => {
+    if (text !== t.text) updateText(t.id, { text: text.trim() ? text : ' ' });
+    setEditing(null);
+  };
+  // Tap targets over the captions showing at the current time.
+  const shown = textsOn ? texts.filter((t) => !t.hidden && status.positionMs >= t.startMs && status.positionMs <= t.endMs) : [];
+  const pxScale = Math.min(box.w, box.h) / 1080;
 
   // Media = what the user added (one entry per photo / video, however many scenes use it).
   const itemActions = (it: MediaItem) =>
@@ -118,6 +136,15 @@ export default function TemplateEditScreen() {
             // Loop like the template preview: back to the start and keep playing.
             onEnded={() => { preview.current?.seekTo(0); preview.current?.play(); }}
             onError={(m) => console.warn('[template preview]', m)} />
+          <View style={StyleSheet.absoluteFill} onLayout={(e) => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })} pointerEvents="box-none">
+            {box.w > 0 && shown.map((t) => {
+              const h = Math.max(44, t.sizePx * pxScale * 1.8);
+              return (
+                <Pressable key={t.id} onPress={() => editText(t)} accessibilityLabel={`Edit text: ${t.text}`}
+                  style={[styles.textHit, !status.playing && styles.textHitOn, { left: box.w * 0.1, width: box.w * 0.8, height: h, top: ((1 - t.y) / 2) * box.h - h / 2 }]} />
+              );
+            })}
+          </View>
         </View>
       </View>
       <View style={styles.transport}>
@@ -144,7 +171,11 @@ export default function TemplateEditScreen() {
             </View>
           )}
           {textsOn && texts.map((t) => (
-            <TextInput key={t.id} defaultValue={t.text} onEndEditing={(e) => updateText(t.id, { text: e.nativeEvent.text || ' ' })} style={styles.input} placeholderTextColor={colors.subtle} />
+            <Pressable key={t.id} style={styles.caption} onPress={() => editText(t)} accessibilityLabel={`Edit text: ${t.text}`}>
+              <Icon name="text" size={18} color={colors.accent} />
+              <Text numberOfLines={1} style={styles.captionTxt}>{t.text.trim() || 'Empty text'}</Text>
+              <Icon name="create-outline" size={18} color={colors.muted} />
+            </Pressable>
           ))}
           <Text style={styles.section}>Sound</Text>
           <View style={styles.row}>
@@ -172,6 +203,7 @@ export default function TemplateEditScreen() {
           </Pressable>
         </ScrollView>
       )}
+      {editing && <TextEditor item={editing} onDone={(text) => saveText(editing, text)} />}
       {trimUri && items.find((it) => it.media.uri === trimUri) && (() => {
         const it = items.find((x) => x.media.uri === trimUri)!;
         return (
@@ -187,6 +219,44 @@ export default function TemplateEditScreen() {
         );
       })()}
     </SafeAreaView>
+  );
+}
+
+/** Full-screen caption editor over the video: the text shows large in its own font and colour
+ *  while typing; it sits in the upper half so the keyboard never covers it. */
+function TextEditor({ item, onDone }: { item: TextItem; onDone: (text: string) => void }) {
+  const [text, setText] = useState(item.text.trim() ? item.text : '');
+  const st = item.style;
+  // Android Back = Done (keeps the words, stays on this screen).
+  const latest = useRef(text);
+  latest.current = text;
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      onDone(latest.current);
+      return true;
+    });
+    return () => sub.remove();
+  }, [onDone]);
+  return (
+    <View style={styles.editor}>
+      <View style={styles.editorBar}>
+        <Text style={styles.editorHint}>Edit text</Text>
+        <Pressable onPress={() => onDone(text)} hitSlop={10} style={styles.editorDone} accessibilityLabel="Done">
+          <Text style={styles.editorDoneTxt}>Done</Text>
+        </Pressable>
+      </View>
+      <TextInput
+        value={text}
+        onChangeText={setText}
+        autoFocus
+        multiline
+        selectTextOnFocus
+        placeholder="Type your text"
+        placeholderTextColor={colors.muted}
+        textAlign={st?.align === 'left' ? 'left' : st?.align === 'right' ? 'right' : 'center'}
+        style={[styles.editorInput, { color: item.color, fontFamily: fontFamily(st?.font ?? 'default') }, st?.background && { backgroundColor: st.background.color }]}
+      />
+    </View>
   );
 }
 
@@ -249,7 +319,16 @@ const styles = StyleSheet.create({
   slots: { gap: 8 },
   slot: { minWidth: 76, minHeight: 56, borderRadius: radius.sm, backgroundColor: colors.surface3, alignItems: 'center', justifyContent: 'center', gap: 2 },
   slotTxt: { color: colors.text, fontSize: 12, fontWeight: '600' },
-  input: { minHeight: 44, borderRadius: radius.sm, backgroundColor: colors.surface3, color: colors.text, paddingHorizontal: 12, fontSize: 15 },
+  caption: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 46, borderRadius: radius.sm, backgroundColor: colors.surface3, paddingHorizontal: 12 },
+  captionTxt: { flex: 1, color: colors.text, fontSize: 15 },
+  textHit: { position: 'absolute', borderRadius: 6, borderWidth: 1, borderColor: 'transparent' },
+  textHitOn: { borderColor: colors.accentLine, borderStyle: 'dashed' },
+  editor: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.82)', paddingHorizontal: 20 },
+  editorBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: 56, marginTop: 8 },
+  editorHint: { color: colors.muted, fontSize: 14, fontWeight: '600' },
+  editorDone: { backgroundColor: colors.accent, borderRadius: radius.sm, paddingHorizontal: 16, minHeight: 38, justifyContent: 'center' },
+  editorDoneTxt: { color: colors.onAccent, fontWeight: '800' },
+  editorInput: { marginTop: '18%', fontSize: 30, fontWeight: '700', paddingVertical: 8, paddingHorizontal: 10, borderRadius: radius.sm, maxHeight: 220 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48 },
   rowTxt: { color: colors.text, fontSize: 15, flex: 1 },
   rowTxtPlain: { color: colors.text, fontSize: 15 },

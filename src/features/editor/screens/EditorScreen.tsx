@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Keyboard, Pressable, StyleSheet, Text, ToastAndroid, View } from 'react-native';
+import { Keyboard, KeyboardAvoidingView, Pressable, StyleSheet, Text, ToastAndroid, View } from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { GestureDetector, usePanGesture, usePinchGesture, useRotationGesture, useSimultaneousGestures } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -101,7 +101,15 @@ export default function EditorScreen() {
   // While a trim / timing handle is dragged the preview keeps the project from the drag start,
   // so it is rebuilt once at the end instead of on every finger move.
   const [frozen, setFrozen] = useState<Project | null>(null);
-  const previewProject = frozen ?? project;
+  // Typing a text: the words are drawn live over the video by TextOnPreview, so the native copy
+  // is hidden until the typing ends (one preview rebuild at the start and one at the end, not per key).
+  const [draft, setDraft] = useState<{ id: string; text: string } | null>(null);
+  const draftId = draft?.id;
+  const previewProject = useMemo(() => {
+    const base = frozen ?? project;
+    if (!draftId) return base;
+    return { ...base, tracks: { ...base.tracks, text: base.tracks.text.map((t) => (t.id === draftId ? { ...t, hidden: true } : t)) } };
+  }, [frozen, project, draftId]);
 
   // The preview is unmounted while another screen (Export) is on top: that releases the player,
   // so the export gets all of the phone's video decoders. Coming back restores the position.
@@ -163,6 +171,8 @@ export default function EditorScreen() {
       hide.remove();
     };
   }, []);
+  // Text tool open (font / colour / style / animate): the timeline isn't needed, the preview gets its room.
+  const hideTimeline = keyboard || panel === 'textStyle';
   const [typeNow, setTypeNow] = useState(false); // open the text sheet with the keyboard
   const [stage, setStage] = useState({ w: 0, h: 0 });
   // Largest canvas-shaped box that fits the stage.
@@ -506,12 +516,14 @@ export default function EditorScreen() {
   else if (panel === 'speed' && selectedClip) sheet = <SpeedSheet clip={selectedClip} onClose={closePanel} />;
   else if (panel === 'duration' && selectedClip) sheet = <DurationSheet clip={selectedClip} onClose={closePanel} />;
   else if (panel === 'textStyle' && selectedText)
-    sheet = <TextSheet key={`${selectedText.id}:${typeNow}`} item={selectedText} autoFocus={typeNow} onClose={() => { setTypeNow(false); closePanel(); }} />;
+    sheet = <TextSheet key={`${selectedText.id}:${typeNow}`} item={selectedText} autoFocus={typeNow} onDraft={(text) => setDraft(text === null ? null : { id: selectedText.id, text })} onClose={() => { setTypeNow(false); closePanel(); }} />;
 
   const togglePlay = () => (status.playing ? preview.current?.pause() : preview.current?.play());
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
+      {/* Edge-to-edge Android doesn't resize the window for the keyboard: keep the text box above it. */}
+      <KeyboardAvoidingView behavior="padding" style={styles.fill}>
       {!fullscreen && panel !== 'transform' && (
         <View style={styles.top}>
           <Pressable onPress={() => nav.goBack()} hitSlop={12}><Icon name="close" size={26} color={colors.text} /></Pressable>
@@ -548,7 +560,7 @@ export default function EditorScreen() {
               />
             </PreviewTransformGesture>
           )}
-          {focused && hasClips && <TextOnPreview positionMs={status.positionMs} selectedId={selectedText?.id ?? null} onEdit={editText} />}
+          {focused && hasClips && <TextOnPreview positionMs={status.positionMs} selectedId={selectedText?.id ?? null} draft={draft} onEdit={editText} />}
           {selectedSticker && <StickerControls item={selectedSticker} />}
           {selectedClip && <View pointerEvents="none" style={styles.selectedFrame} />}
           {selectedSticker && (
@@ -589,11 +601,11 @@ export default function EditorScreen() {
             </View>
           </View>
 
-          <Text style={[styles.clockRow, keyboard && styles.hidden]}>
+          <Text style={[styles.clockRow, hideTimeline && styles.hidden]}>
             {clock(status.positionMs)} <Text style={styles.timeMuted}>/ {clock(total)}</Text>
           </Text>
 
-          <View style={keyboard && styles.hidden}>
+          <View style={hideTimeline && styles.hidden}>
             <Timeline
               positionMs={status.positionMs}
               onSeek={onSeek}
@@ -653,6 +665,7 @@ export default function EditorScreen() {
           />
         );
       })()}
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
@@ -768,6 +781,7 @@ function PreviewTransformGesture({ clip, sticker, overlay, onStart, onTransform,
 }
 
 const styles = StyleSheet.create({
+  fill: { flex: 1 },
   root: { flex: 1, backgroundColor: colors.bg },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, height: 56 },
   topRight: { flexDirection: 'row', alignItems: 'center', gap: 10 },

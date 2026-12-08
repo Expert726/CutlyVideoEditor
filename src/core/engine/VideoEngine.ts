@@ -45,6 +45,9 @@ import type { Project } from '@core/project/types';
  * importBackgroundImage(uri) -> Promise<file:// uri>
  *   Copies a picked photo (<= 2048 px JPEG) into <files>/backgrounds so Clip.background keeps
  *   working after the picker's temporary permission ends. Same photo -> same file.
+ * removeBackground(photoUri, backgroundUri) -> Promise<file:// uri>
+ *   Cuts the person out of a photo (MediaPipe selfie segmenter, bundled model, offline) and places them
+ *   on the background picture: an opaque 1080x1920 JPEG used as a normal image clip. Same inputs -> same file.
  * Event "VideoEngineProgress" { progress: 0..100 }
  *
  * Native view <CutlyPreview> (Fabric, codegen spec in ./native/CutlyPreviewNativeComponent.ts,
@@ -59,6 +62,7 @@ const { VideoEngine } = NativeModules as {
     cancel(): void;
     getThumbnails(uri: string, startMs: number, endMs: number, count: number, heightPx: number): Promise<string[]>;
     importBackgroundImage(uri: string): Promise<string>;
+    removeBackground(photoUri: string, backgroundUri: string): Promise<string>;
     analyzeMedia(uri: string, isVideo: boolean): Promise<MediaStats>;
     pickAudio(): Promise<PickedAudio | null>;
     startVoiceover(): Promise<void>;
@@ -116,6 +120,7 @@ export const getThumbnails = (uri: string, startMs: number, endMs: number, count
   VideoEngine.getThumbnails(uri, startMs, endMs, count, heightPx);
 
 export const importBackgroundImage = (uri: string) => VideoEngine.importBackgroundImage(uri);
+export const removeBackground = (photoUri: string, backgroundUri: string) => VideoEngine.removeBackground(photoUri, backgroundUri);
 
 export interface PickedAudio {
   uri: string;

@@ -1,6 +1,7 @@
 // Template catalog types + categories (shared by the Templates feature and "Save as template").
 
 export const TEMPLATE_CATEGORIES = [
+  { id: 'nobg', name: 'Auto Cutout' },
   { id: 'advanced', name: 'Advanced' },
   { id: 'islamic', name: 'Islamic' },
   { id: 'pakistan', name: 'Pakistan' },

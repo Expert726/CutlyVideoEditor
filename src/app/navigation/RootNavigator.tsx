@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { DraftsScreen, HomeScreen } from '@features/home';
 import { EditorScreen, MediaPickerScreen } from '@features/editor';
-import { QuickTemplateScreen, TemplateEditScreen, TemplateFillScreen, TemplatePreviewScreen, TemplatesScreen } from '@features/templates';
+import { QuickTemplateScreen, TemplateFeedScreen, TemplateEditScreen, TemplateFillScreen, TemplatePreviewScreen, TemplatesScreen } from '@features/templates';
 import { ExportScreen } from '@features/export';
 import { ExportPlayerScreen, ExportsScreen } from '@features/library';
 import { MeScreen, PaywallScreen, SettingsScreen, SignInScreen } from '@features/account';
@@ -44,6 +44,7 @@ export default function RootNavigator() {
       <Stack.Screen name="Editor" component={EditorScreen} />
       <Stack.Screen name="Export" component={ExportScreen} />
       <Stack.Screen name="TemplatePreview" component={TemplatePreviewScreen} />
+      <Stack.Screen name="TemplateFeed" component={TemplateFeedScreen} options={{ animation: 'slide_from_bottom' }} />
       <Stack.Screen name="TemplateFill" component={TemplateFillScreen} />
       <Stack.Screen name="TemplateEdit" component={TemplateEditScreen} />
       <Stack.Screen name="Settings" component={SettingsScreen} />

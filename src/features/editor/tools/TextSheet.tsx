@@ -5,6 +5,7 @@ import { TEXT_ANIM_IDS, TEXT_LOOP_IDS, type TextAnimId, type TextAnimation, type
 import ColorPicker, { Bar } from '@shared/ui/ColorPicker';
 import { FONTS, fontFamily } from '@shared/fonts/fonts';
 import { colors, radius } from '@core/theme';
+import TextAnimTile from './TextAnimTile';
 
 // Text tool (Phase 2c tool 1). Everything here edits TextItem through the store;
 // the preview and the export draw it natively with the same fonts (assets/fonts).
@@ -25,7 +26,7 @@ const DEFAULT_STYLE: TextStyle = { font: 'default', align: 'center' };
 
 type Section = 'font' | 'color' | 'style' | 'animate';
 
-export default function TextSheet({ item, onClose, autoFocus }: { item: TextItem; onClose: () => void; autoFocus?: boolean }) {
+export default function TextSheet({ item, onClose, autoFocus, onDraft }: { item: TextItem; onClose: () => void; autoFocus?: boolean; /** Live words while typing (null = typing ended). */ onDraft?: (text: string | null) => void }) {
   const { updateText, deleteSelection } = useProject.getState();
   const style = item.style ?? DEFAULT_STYLE;
   const [section, setSection] = useState<Section>('font');
@@ -59,11 +60,18 @@ export default function TextSheet({ item, onClose, autoFocus }: { item: TextItem
       <View style={styles.header}>
         <TextInput
           value={draft}
-          onChangeText={setDraft}
-          onFocus={() => setTyping(true)}
+          onChangeText={(v) => {
+            setDraft(v);
+            onDraft?.(v);
+          }}
+          onFocus={() => {
+            setTyping(true);
+            onDraft?.(draft);
+          }}
           onBlur={() => {
             setTyping(false);
             commitText();
+            onDraft?.(null);
           }}
           autoFocus={autoFocus}
           selectTextOnFocus={autoFocus}
@@ -163,18 +171,18 @@ export default function TextSheet({ item, onClose, autoFocus }: { item: TextItem
             <View key={slot}>
               <Text style={styles.label}>{slot === 'in' ? 'In' : 'Out'}</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
-                <Chip label="None" on={!anim[slot]} onPress={() => setAnim({ [slot]: undefined })} />
+                <TextAnimTile kind="none" label="None" on={!anim[slot]} onPress={() => setAnim({ [slot]: undefined })} />
                 {TEXT_ANIM_IDS.map((id) => (
-                  <Chip key={id} label={ANIM_LABEL[id]} on={anim[slot]?.id === id} onPress={() => setAnim({ [slot]: { id, durationMs: slot === 'in' ? 600 : 400 } })} />
+                  <TextAnimTile key={id} kind={slot} id={id} label={ANIM_LABEL[id]} on={anim[slot]?.id === id} onPress={() => setAnim({ [slot]: { id, durationMs: slot === 'in' ? 600 : 400 } })} />
                 ))}
               </ScrollView>
             </View>
           ))}
           <Text style={styles.label}>Loop</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
-            <Chip label="None" on={!anim.loop} onPress={() => setAnim({ loop: undefined })} />
+            <TextAnimTile kind="none" label="None" on={!anim.loop} onPress={() => setAnim({ loop: undefined })} />
             {TEXT_LOOP_IDS.map((id) => (
-              <Chip key={id} label={LOOP_LABEL[id]} on={anim.loop?.id === id} onPress={() => setAnim({ loop: { id } })} />
+              <TextAnimTile key={id} kind="loop" id={id} label={LOOP_LABEL[id]} on={anim.loop?.id === id} onPress={() => setAnim({ loop: { id } })} />
             ))}
           </ScrollView>
         </View>

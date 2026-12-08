@@ -8,7 +8,7 @@ import { AppAlertHost } from '@shared/ui/AppAlert';
 import { colors } from '@core/theme';
 import { bootstrap } from './bootstrap';
 
-// Plug features into core before the first screen renders.
+
 bootstrap();
 
 const navTheme = {

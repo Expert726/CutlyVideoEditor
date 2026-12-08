@@ -63,6 +63,16 @@ interface SceneTemplate {
   /** Caption height (-1 bottom … 1 top). */
   captionY?: number;
   sample: number[];
+  /** Finished cover picture (already has the title on it); replaces the sample-photo cover + title overlay. */
+  cover?: string;
+  /** Picture used as the sample in every slot (preview) instead of the numbered sample photos. */
+  slotImage?: string;
+  /** Locked full-frame transparent PNG on top of the whole template (title, corner frame, timecode …); its text is not editable. */
+  frame?: string;
+  /** The cover is a finished picture with the frame already on it: previews play the cover alone (no second frame). */
+  coverHasFrame?: boolean;
+  /** Background the user's cut-out person is placed on (Fill screen: "Remove photo background"). */
+  cutoutBg?: string;
   effect?: ClipEffectId;
   effectStrength?: number;
   adjust?: ClipAdjust;
@@ -96,6 +106,23 @@ const R: [number, number] = [0.03, -0.03];
 /* ------------------------------------------------------------------ templates */
 
 const TEMPLATES: SceneTemplate[] = [
+  {
+    // From the "Neon City // 02" design JSON: 5 slots × 3 s at 120 bpm (1.5 bars each), cyberpunk grade,
+    // glitch / white flash / zoom blur / cyan flash transitions, beat-pulse on the downbeats.
+    id: 'scene-neon-city-02', category: 'nobg', accent: '#00F5FF', ink: '#101820', caption: 'neon', captionY: -0.53, sample: [9, 2, 12, 5, 8], cover: 'asset:///template-samples/nobg/neon-city/cover.jpg', slotImage: 'asset:///template-samples/nobg/neon-city/sample.jpg', frame: 'asset:///template-samples/nobg/neon-city/frame.png', coverHasFrame: true, cutoutBg: 'asset:///template-samples/nobg/neon-city/background.jpg',
+    effect: 'cool', effectStrength: 0.5,
+    adjust: { brightness: -0.05, contrast: 0.25, saturation: 0.2, warmth: -0.12, highlights: -0.15, shadows: -0.2, sharpen: 0.15, vignette: 0.3 },
+    spec: {
+      name: 'Neon City Frame', fps: 30, bpm: 120, audio: 'beat',
+      scenes: bars(30, 120, [
+        { bars: 1.5, animation: 'zoom', scale: [1, 1.15], fx: 'beatPulse', fxIntensity: 0.25, motionBlur: RB(0.2) },
+        { bars: 1.5, animation: 'orbit', scale: [1.15, 1], transition: 'glitch', transitionFrames: 6, fx: 'rgbSplit', fxIntensity: 0.35, motionBlur: DB(0.2) },
+        { bars: 1.5, animation: 'zoom', scale: [1, 1.12], transition: 'flash', transitionFrames: 5, fx: 'beatPulse', fxIntensity: 0.25, motionBlur: RB(0.2) },
+        { bars: 1.5, animation: 'orbit', scale: [1.08, 1.15], transition: 'zoomBlur', transitionFrames: 8, fx: 'rgbSplit', fxIntensity: 0.35, motionBlur: DB(0.2) },
+        { bars: 1.5, animation: 'zoom', scale: [1.15, 1], transition: 'flash', transitionFrames: 6, color: '#00F5FF', fx: 'beatPulse', fxIntensity: 0.25, motionBlur: RB(0.2) },
+      ]),
+    },
+  },
   {
     // The user's spec, as written (6 scenes × 1 bar at 96 bpm).
     id: 'scene-shatter-velocity', category: 'trending', accent: '#7FE7FF', ink: '#04161C', caption: 'impact', sample: [9, 5, 12, 8],
@@ -594,7 +621,7 @@ const CAPTIONS: Record<CaptionStyleId, CaptionLook> = {
 const isUrdu = (s: string) => /[؀-ۿ]/.test(s);
 
 function caption(t: SceneTemplate, scene: Scene, startMs: number, lengthMs: number): TextItem | null {
-  if (!scene.caption) return null;
+  if (!scene.caption || t.frame) return null;
   const look = CAPTIONS[t.caption];
   const urdu = isUrdu(scene.caption);
   const color = look.color === 'white' ? '#FFFFFF' : look.color === 'accent' ? t.accent : t.ink;
@@ -623,7 +650,7 @@ function caption(t: SceneTemplate, scene: Scene, startMs: number, lengthMs: numb
 
 const ms = (frames: number, fps: number) => Math.round((frames * 1000) / fps);
 
-function clipFor(t: SceneTemplate, scene: Scene, index: number, fps: number, bpm: number | undefined): Clip {
+function clipFor(t: SceneTemplate, scene: Scene, index: number, fps: number, bpm: number | undefined, preview = false): Clip {
   const lengthMs = ms(scene.durationFrames, fps);
   const combo = scene.animation && scene.animation !== 'zoom' && (COMBO_IDS as readonly string[]).includes(scene.animation) ? (scene.animation as ComboId) : undefined;
   const animation: ClipAnimation = {
@@ -641,7 +668,7 @@ function clipFor(t: SceneTemplate, scene: Scene, index: number, fps: number, bpm
         }
       : undefined;
   return {
-    id: `slot-${scene.slot + 1}`, kind: 'image', uri: sampleUri(t.sample[index % t.sample.length]),
+    id: `slot-${scene.slot + 1}`, kind: 'image', uri: (preview && t.coverHasFrame && t.cover) || t.slotImage || sampleUri(t.sample[index % t.sample.length]),
     startMs: 0, endMs: lengthMs, sourceDurationMs: lengthMs, sourceAspectRatio: 9 / 16,
     slot: { index: scene.slot + 1, kind: 'any', lengthMs },
     animation, transition,
@@ -657,7 +684,8 @@ function clipFor(t: SceneTemplate, scene: Scene, index: number, fps: number, bpm
 const MAX_MS = 15000;
 const lengthOf = (_t: SceneTemplate) => MAX_MS; // every built-in template is exactly 15 s
 
-function project(t: SceneTemplate): Project {
+/** preview = what the template card plays by default: a frame template shows its finished cover picture (frame already on it). Filled templates get the frame on the user's pictures. */
+function project(t: SceneTemplate, preview = false): Project {
   const { spec } = t;
   // Exactly 15 s: longer designs are cut, shorter ones repeat their scenes (without repeating
   // captions) until 15 s. A last sliver under half a second joins the scene before it.
@@ -676,7 +704,7 @@ function project(t: SceneTemplate): Project {
     scenes.push({ ...sc, slot: i, durationFrames, ...(i >= ordered.length ? { caption: '' } : {}) });
     frames += durationFrames;
   }
-  const video = scenes.map((s, i) => clipFor(t, s, i, spec.fps, spec.bpm));
+  const video = scenes.map((s, i) => clipFor(t, s, i, spec.fps, spec.bpm, preview));
   const text: TextItem[] = [];
   let at = 0;
   scenes.forEach((s) => {
@@ -694,9 +722,12 @@ function project(t: SceneTemplate): Project {
     version: 2, id: t.id, name: spec.name, ratio: '9:16', createdAt: 0, updatedAt: 0, export: { height: 1080, fps: spec.fps >= 50 ? 60 : 30 },
     template: {
       id: t.id, name: spec.name, category: t.category, ratio: '9:16', durationMs: total, slotCount: video.length,
-      premium: !!t.premium, version: 1, previewVideo: '', cover: sampleUri(t.sample[0]), ...(spec.bpm ? { bpm: spec.bpm } : {}),
+      premium: !!t.premium, version: 1, previewVideo: '', ...(t.cutoutBg ? { cutoutBackground: t.cutoutBg } : {}), cover: t.cover ?? sampleUri(t.sample[0]), ...(spec.bpm ? { bpm: spec.bpm } : {}),
     },
-    tracks: { video, text, stickers: [], audio },
+    tracks: {
+      video, text, audio,
+      stickers: t.frame && !(preview && t.coverHasFrame) ? [{ id: 'frame', src: t.frame, startMs: 0, endMs: total, x: 0, y: 0, scale: 1, rotation: 0, opacity: 1 }] : [],
+    },
   };
 }
 
@@ -704,7 +735,7 @@ function project(t: SceneTemplate): Project {
 
 export const SCENE_TEMPLATES: TemplateEntry[] = TEMPLATES.map((t, i) => ({
   id: t.id, name: t.spec.name, category: t.category, ratio: '9:16', durationMs: lengthOf(t), slotCount: project(t).tracks.video.length,
-  premium: !!t.premium, coverUrl: sampleUri(t.sample[0]), previewUrl: '', packageUrl: `builtin://${t.id}`, sizeBytes: 0, version: 1,
+  premium: !!t.premium, coverUrl: t.cover ?? sampleUri(t.sample[0]), previewUrl: '', packageUrl: `builtin://${t.id}`, sizeBytes: 0, version: 1,
   order: -2000 + i,
 }));
 
@@ -713,10 +744,17 @@ export const isSceneTemplate = (id: string) => TEMPLATES.some((t) => t.id === id
 /** Card text for T1: first caption, accent colour and caption font. */
 export function sceneCard(id: string) {
   const t = TEMPLATES.find((x) => x.id === id);
-  if (!t) return undefined;
+  if (!t || t.cover) return undefined; // a finished cover already carries its own title
   const first = t.spec.scenes.find((s) => s.caption)?.caption ?? t.spec.name;
   const look = CAPTIONS[t.caption];
   return { title: first, sub: `${t.spec.scenes.length} SCENES${t.spec.bpm ? ` · ${t.spec.bpm} BPM` : ''}`, font: isUrdu(first) ? 'Lalezar-Regular' as FontId : look.font, accent: t.accent };
+}
+
+/** The template as shown before use (preview / feed). */
+export function sceneTemplatePreview(id: string): Project {
+  const t = TEMPLATES.find((x) => x.id === id);
+  if (!t) throw new Error('Unknown scene template');
+  return project(t, true);
 }
 
 export function sceneTemplate(id: string): Project {

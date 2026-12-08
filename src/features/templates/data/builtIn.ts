@@ -1,6 +1,6 @@
 import type { ClipAnimation, ClipBackground, ClipFx, ClipTransition, ClipEffectId, ClipAdjust, FontId, Project, TextAnimation, TextItem, TextStyle } from '@core/project/types';
 import type { TemplateEntry } from '@core/templates/types';
-import { SCENE_TEMPLATES, isSceneTemplate, sceneCard, sceneTemplate } from './sceneTemplates';
+import { SCENE_TEMPLATES, isSceneTemplate, sceneCard, sceneTemplate, sceneTemplatePreview } from './sceneTemplates';
 import { EVENTS, isApproximate, nextDate, whenLabel, type CalendarEvent, type EventCategory, type EventTone } from './eventTemplates';
 
 // Built-in templates (bundled, work offline): 7 categories × 10 = 70.
@@ -434,6 +434,9 @@ export function builtInCard(id: string): { title: string; sub: string; font: Fon
 function text(id: string, value: string, y: number, size: number, color: string, style: TextStyle, startF: number, endF: number, total: number, anim: TextAnimation): TextItem {
   return { id, text: value, startMs: Math.round(startF * total), endMs: Math.round(endF * total), x: 0, y, sizePx: size, color, editable: true, style, animation: anim };
 }
+
+/** What the preview / feed plays before the user picks photos (frame templates: the finished sample picture). */
+export const builtInPreview = (id: string): Project => (isSceneTemplate(id) ? sceneTemplatePreview(id) : builtInTemplate(id));
 
 export function builtInTemplate(id: string): Project {
   if (isSceneTemplate(id)) return sceneTemplate(id);

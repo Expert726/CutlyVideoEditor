@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Ionicons';
 import { useNavigation } from '@react-navigation/native';
@@ -11,6 +11,7 @@ import SegmentPicker from '../components/SegmentPicker';
 import { slotClips } from '@core/templates/recipe';
 import { useThumbnails } from '@shared/media/useThumbnails';
 import { useProject } from '@core/project/projectStore';
+import { removeBackground } from '@core/engine/VideoEngine';
 import { showAlert } from '@shared/ui/AppAlert';
 import { colors, radius } from '@core/theme';
 import { isBuiltInTemplate } from '../data/builtIn';
@@ -155,6 +156,10 @@ function BuiltInFill({ template, name }: { template: Project; name: string }) {
   const nav = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const [items, setItems] = useState<SlotMedia[]>([]);
   const [trim, setTrim] = useState<number | null>(null);
+  // Frame templates: cut the person out of each photo and place them on the template's background.
+  const cutoutBg = template.template?.cutoutBackground;
+  const [cutout, setCutout] = useState(true);
+  const [working, setWorking] = useState(false);
   const result = useMemo(() => {
     if (!items.length) return null;
     try {
@@ -179,9 +184,29 @@ function BuiltInFill({ template, name }: { template: Project; name: string }) {
   // Video → choose which part (up to 15 s) is used; photo → replace.
   const tap = (i: number) => (items[i].kind === 'video' && items[i].sourceDurationMs > 0 ? setTrim(i) : replace(i));
   const used = (m: SlotMedia) => (m.kind === 'video' ? `${sec(Math.min(SCENE_MAX_MS, m.sourceDurationMs - (m.startMs ?? 0)))}` : 'Photo');
-  const next = () => {
-    if (!result || 'error' in result) return;
-    useProject.getState().setProject(result.project, true);
+  const next = async () => {
+    if (!result || 'error' in result || working) return;
+    let project = result.project;
+    if (cutoutBg && cutout) {
+      setWorking(true);
+      let failed = 0;
+      try {
+        const cut = new Map<string, string>();
+        for (const m of items) {
+          if (m.kind !== 'image' || cut.has(m.uri)) continue;
+          try { cut.set(m.uri, await removeBackground(m.uri, cutoutBg)); } catch { failed += 1; }
+        }
+        if (cut.size) {
+          project = fillBuiltInTemplate(template, items.map((m) => (cut.has(m.uri) ? { ...m, uri: cut.get(m.uri)!, sourceAspectRatio: 9 / 16 } : m)));
+        }
+      } catch (e: any) {
+        showAlert("Couldn't remove the background", e?.message ?? 'Your photos are used as they are.');
+      } finally {
+        setWorking(false);
+      }
+      if (failed) showAlert('Background not removed', `${failed} photo${failed === 1 ? '' : 's'} could not be cut out and ${failed === 1 ? 'is' : 'are'} used as ${failed === 1 ? 'it is' : 'they are'}.`);
+    }
+    useProject.getState().setProject(project, true);
     nav.replace('TemplateEdit');
   };
   return (
@@ -205,13 +230,22 @@ function BuiltInFill({ template, name }: { template: Project; name: string }) {
           <View style={styles.tile}><Icon name="add" size={30} color={colors.accent} /><Text style={styles.addText}>{items.length ? 'Add more' : 'Add media'}</Text></View>
         </Pressable>
       </ScrollView>
+      {cutoutBg && (
+        <View style={styles.toggleRow}>
+          <View style={styles.toggleText}>
+            <Text style={styles.toggleTitle}>Remove photo background</Text>
+            <Text style={styles.toggleSub}>Puts the person on the template's background. Photos only.</Text>
+          </View>
+          <Switch value={cutout} onValueChange={setCutout} trackColor={{ true: colors.accent }} />
+        </View>
+      )}
       {result && (
         <Text style={'error' in result ? styles.error : styles.summary}>
           {'error' in result ? result.error : `Your video: ${sec(result.ms)} · ${result.scenes} scene${result.scenes === 1 ? '' : 's'} · music and effects included`}
         </Text>
       )}
-      <Pressable style={[styles.cta, (!result || 'error' in result) && styles.disabled]} disabled={!result || 'error' in result} onPress={next}>
-        <Text style={styles.ctaTxt}>{result && !('error' in result) ? `Next · ${sec(result.ms)}` : 'Add media to start'}</Text>
+      <Pressable style={[styles.cta, (!result || 'error' in result || working) && styles.disabled]} disabled={!result || 'error' in result || working} onPress={next}>
+        {working ? <ActivityIndicator color={colors.onAccent} /> : <Text style={styles.ctaTxt}>{result && !('error' in result) ? `Next · ${sec(result.ms)}` : 'Add media to start'}</Text>}
       </Pressable>
       {trim !== null && items[trim] && (
         <SegmentPicker
@@ -278,6 +312,10 @@ const styles = StyleSheet.create({
   addCell: { width: '33.333%', padding: 5 },
   addText: { color: colors.accent, fontSize: 12, fontWeight: '700', marginTop: 6 },
   disabled: { opacity: 0.4 },
+  toggleRow: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.surface, borderRadius: radius.md, padding: 12, marginTop: 8 },
+  toggleText: { flex: 1 },
+  toggleTitle: { color: colors.text, fontWeight: '700', fontSize: 14 },
+  toggleSub: { color: colors.muted, fontSize: 12, marginTop: 2 },
   summary: { color: colors.muted, fontSize: 12.5, textAlign: 'center', marginVertical: 10 },
   error: { color: colors.danger, fontSize: 12.5, textAlign: 'center', marginVertical: 10 },
 });
